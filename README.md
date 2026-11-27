@@ -26,8 +26,8 @@ A 400-page EPUB is a ZIP full of HTML, CSS, fonts and images. A scanned-looking 
 ## Installation
 
 **Manual install (works today):**
-1. Download `manifest.json`, `main.js`, `pdf.worker.js` and `pdf-engine.js` from the latest release.
-2. Copy all four into `<your vault>/.obsidian/plugins/feathershelf/`.
+1. Download `manifest.json`, `main.js`, `styles.css`, `pdf.worker.js` and `pdf-engine.js` from the latest release.
+2. Copy all five into `<your vault>/.obsidian/plugins/feathershelf/`.
 3. Reload Obsidian and enable **Feathershelf** in Settings → Community plugins.
 
 **Via [BRAT](https://github.com/TfTHacker/obsidian42-brat):** add the repo as a beta plugin.

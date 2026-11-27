@@ -12,6 +12,8 @@
 // tem esses módulos). `require()` dentro da função só executa quando a
 // função é chamada — ou seja, nunca no mobile, onde ninguém chama isso.
 
+import { Platform } from "obsidian";
+
 const WINDOWS_CANDIDATES = [
   "C:\\Program Files\\Calibre2\\ebook-convert.exe",
   "C:\\Program Files (x86)\\Calibre2\\ebook-convert.exe",
@@ -27,6 +29,7 @@ const UNIX_CANDIDATES = [
  *  locais de instalação padrão por sistema operacional. Retorna o caminho
  *  usável, ou null se não achar nada (usuário provavelmente não tem Calibre). */
 export async function findCalibre(): Promise<string | null> {
+  if (!Platform.isDesktopApp) return null; // Node builtins abaixo só existem no desktop (ver comentário no topo do arquivo)
   const { execFile } = require("child_process") as typeof import("child_process");
   const { promisify } = require("util") as typeof import("util");
   const execFileAsync = promisify(execFile);
@@ -47,6 +50,7 @@ export async function findCalibre(): Promise<string | null> {
  *  temporário (o `ebook-convert` só trabalha com caminhos de arquivo, não
  *  com bytes em memória). Limpa o temporário mesmo se a conversão falhar. */
 export async function convertToEpubViaCalibre(calibreBin: string, inputPath: string): Promise<Uint8Array> {
+  if (!Platform.isDesktopApp) throw new Error("Calibre só funciona no Obsidian desktop."); // Node builtins abaixo só existem no desktop
   const { execFile } = require("child_process") as typeof import("child_process");
   const fs = require("fs") as typeof import("fs");
   const os = require("os") as typeof import("os");

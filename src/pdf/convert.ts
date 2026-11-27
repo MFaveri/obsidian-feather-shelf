@@ -99,14 +99,25 @@ interface FlatOutlineEntry {
   pageIndex: number; // 0-indexed
 }
 
-async function flattenOutline(doc: any, items: any[]): Promise<FlatOutlineEntry[]> {
+// Tipo próprio pro nó de outline, em vez do `items: any[]` que o próprio
+// pdfjs-dist usa na sua definição recursiva (limitação do gerador de tipos
+// deles, não algo que vale a pena herdar aqui) — mesma forma real, sem `any`.
+interface PdfOutlineNode {
+  title: string;
+  dest: string | unknown[] | null;
+  items: PdfOutlineNode[];
+}
+
+async function flattenOutline(doc: pdfjsLib.PDFDocumentProxy, items: PdfOutlineNode[]): Promise<FlatOutlineEntry[]> {
   const result: FlatOutlineEntry[] = [];
   for (const item of items) {
     let pageIndex: number | null = null;
     try {
-      let dest = item.dest;
+      let dest: unknown = item.dest;
       if (typeof dest === "string") dest = await doc.getDestination(dest);
-      if (Array.isArray(dest) && dest[0] != null) pageIndex = await doc.getPageIndex(dest[0]);
+      if (Array.isArray(dest) && dest[0] != null) {
+        pageIndex = await doc.getPageIndex(dest[0] as Parameters<pdfjsLib.PDFDocumentProxy["getPageIndex"]>[0]);
+      }
     } catch {
       // destino não resolvível (ação externa, etc.) — ignora essa entrada
     }

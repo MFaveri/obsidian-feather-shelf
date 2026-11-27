@@ -25,53 +25,9 @@ interface ChapterEntry {
   blockId: string; // com "^" na frente
 }
 
-// Sempre SOBRESCREVE o conteúdo da tag de estilo (nunca "só injeta se não
-// existir") — crítico pra funcionar depois de um reload do plugin (não um
-// reload completo do Obsidian): a tag <style> antiga continua viva no DOM
-// entre reloads de plugin, então uma checagem "já existe, não faço nada"
-// deixaria CSS desatualizado em vigor pra sempre até reiniciar o app inteiro.
-function injectStyles() {
-  let style = document.getElementById("feathershelf-book-view-styles") as HTMLStyleElement | null;
-  if (!style) {
-    style = document.createElement("style");
-    style.id = "feathershelf-book-view-styles";
-    document.head.appendChild(style);
-  }
-  style.textContent = `
-.feather-book-view { display: flex; flex-direction: column; height: 100%; }
-.feather-book-pagecount { text-align: center; font-size: 0.8em; color: var(--text-muted); padding: 4px 0; flex: 0 0 auto; user-select: none; }
-.feather-book-viewport { position: relative; flex: 1 1 auto; overflow: hidden; }
-.feather-book-flow {
-  height: 100%;
-  column-gap: 0;
-  column-count: 1; /* crítico: sem isso, o navegador cabe VÁRIAS colunas lado a lado numa tela larga em vez de uma por vez */
-  box-sizing: border-box;
-  transition: transform 0.18s ease-out;
-  overflow-wrap: anywhere;
-}
-/* IMPORTANTE: a margem visual (respiro lateral) vai nos FILHOS, nunca como
-   padding no próprio contêiner de colunas. Padding no contêiner multi-column
-   reduz o espaço disponível pra TODAS as colunas somadas, não por coluna —
-   isso desalinhava a largura real de cada coluna com a largura usada pelo
-   JS pro translateX, causando desvio que crescia a cada página virada (o
-   "sobra espaço, corta ao virar" reportado pelo usuário). */
-.feather-book-flow > * { margin-left: 36px; margin-right: 36px; }
-.feather-book-flow img,
-.feather-book-flow canvas { max-width: calc(100% - 72px); height: auto; }
-.feather-book-flow pre { overflow: hidden; } /* a largura real é ajustada via JS (fitWideBlocksToPage) */
-/* O bloco de ilustração (texto-arte puro em <pre>, OU o canvas + barra de
-   zoom do Brailliant quando instalado) nunca deve quebrar no meio entre
-   páginas — senão a imagem fica numa página e o controle de zoom/legenda
-   na seguinte, como reportado pelo usuário. */
-.feather-book-flow pre,
-.feather-book-flow .img2text-container { break-inside: avoid; -webkit-column-break-inside: avoid; }
-.feather-book-zone { position: absolute; top: 0; bottom: 0; width: 28%; cursor: pointer; z-index: 5; }
-.feather-book-zone-left { left: 0; }
-.feather-book-zone-right { right: 0; }
-.feather-book-zone:hover { background: var(--background-modifier-hover); opacity: 0.4; }
-.feather-book-empty { text-align: center; color: var(--text-muted); margin-top: 15%; }
-`;
-}
+// CSS agora vem de styles.css (carregado automaticamente pelo Obsidian ao
+// lado do manifest.json/main.js) — nunca mais injetado via JS, que a
+// diretoria do Obsidian proíbe (regra obsidianmd/no-forbidden-elements).
 
 export class BookView extends ItemView {
   private file: TFile | null = null;
@@ -140,7 +96,6 @@ export class BookView extends ItemView {
   }
 
   async onOpen() {
-    injectStyles();
     this.contentEl.empty();
     this.contentEl.addClass("feather-book-view");
 
@@ -205,7 +160,7 @@ export class BookView extends ItemView {
   }
 
   private onKeydown = (evt: KeyboardEvent) => {
-    if (!this.file || this.leaf !== this.app.workspace.activeLeaf) return;
+    if (!this.file || this.app.workspace.getActiveViewOfType(BookView) !== this) return;
     if (evt.key === "ArrowRight" || evt.key === " ") {
       evt.preventDefault();
       this.goToPage(this.currentPage + 1);
@@ -220,7 +175,7 @@ export class BookView extends ItemView {
     this.renderedOnce = false;
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
     this.fontScale = typeof fm?.["feather-font-scale"] === "number" ? fm["feather-font-scale"] : 1;
-    this.flowEl.style.fontSize = `${this.fontScale}em`;
+    this.flowEl.setCssStyles({ fontSize: `${this.fontScale}em` });
 
     const raw = await this.app.vault.read(file);
     const body = this.stripFrontmatter(raw);
@@ -242,7 +197,7 @@ export class BookView extends ItemView {
   // do Obsidian e tiraria o usuário do modo de leitura).
   private onContentClick(evt: MouseEvent) {
     const target = evt.target as HTMLElement;
-    const link = target.closest("a.internal-link") as HTMLAnchorElement | null;
+    const link = target.closest<HTMLAnchorElement>("a.internal-link");
     if (!link) return;
     const href = link.getAttribute("href") || link.dataset.href || "";
     const match = href.match(/\^([a-z]\d+)$/i);
@@ -262,7 +217,7 @@ export class BookView extends ItemView {
     if (!this.flowEl.isConnected) return;
     const width = this.viewportEl.clientWidth;
     if (width <= 0) return;
-    this.flowEl.style.columnWidth = `${width}px`;
+    this.flowEl.setCssStyles({ columnWidth: `${width}px` });
     this.fitWideBlocksToPage(width);
     const { totalPages, anchorMap } = measurePages(this.flowEl, width);
     // Guarda a posição como FRAÇÃO da página atual antes de recalcular —
@@ -297,29 +252,27 @@ export class BookView extends ItemView {
 
     this.flowEl.querySelectorAll("pre").forEach((pre) => {
       const el = pre as HTMLElement;
-      el.style.fontSize = ""; // reseta antes de medir — senão o encolhimento acumula a cada repaginate()
+      el.setCssStyles({ fontSize: "" }); // reseta antes de medir — senão o encolhimento acumula a cada repaginate()
       if (el.scrollWidth > available) {
         const scale = Math.max(0.15, available / el.scrollWidth);
-        el.style.fontSize = `${scale}em`;
+        el.setCssStyles({ fontSize: `${scale}em` });
       }
     });
 
     const availableHeight = Math.max(0, this.viewportEl.clientHeight - 40); // folga pra barra de zoom/legenda abaixo
-    this.flowEl.querySelectorAll("canvas").forEach((c) => {
-      const canvas = c as HTMLCanvasElement;
+    this.flowEl.querySelectorAll("canvas").forEach((canvas) => {
       const naturalW = canvas.width; // tamanho real do buffer de desenho, não o CSS
       const naturalH = canvas.height;
       if (!naturalW || !naturalH) return;
       const scale = Math.min(1, available / naturalW, availableHeight > 0 ? availableHeight / naturalH : 1);
-      canvas.style.width = `${Math.round(naturalW * scale)}px`;
-      canvas.style.height = `${Math.round(naturalH * scale)}px`;
+      canvas.setCssStyles({ width: `${Math.round(naturalW * scale)}px`, height: `${Math.round(naturalH * scale)}px` });
     });
   }
 
   private goToPage(page: number, skipSave = false) {
     const clamped = Math.max(0, Math.min(this.totalPages - 1, page));
     this.currentPage = clamped;
-    this.flowEl.style.transform = `translateX(${-clamped * this.pageWidth}px)`;
+    this.flowEl.setCssStyles({ transform: `translateX(${-clamped * this.pageWidth}px)` });
     this.pageIndicatorEl.setText(`${clamped + 1} / ${this.totalPages}`);
     if (!skipSave) this.scheduleSavePosition();
   }
@@ -333,7 +286,7 @@ export class BookView extends ItemView {
     if (!this.file) return;
     const blockId = blockIdForPage(this.anchorMap, this.currentPage);
     if (!blockId) return;
-    await this.app.fileManager.processFrontMatter(this.file, (fm) => {
+    await this.app.fileManager.processFrontMatter(this.file, (fm: Record<string, unknown>) => {
       fm["feather-last-pos"] = blockId;
       fm["feather-last-read"] = new Date().toISOString();
       const blocks = this.app.metadataCache.getFileCache(this.file!)?.blocks;
@@ -378,8 +331,8 @@ export class BookView extends ItemView {
   private async adjustFont(delta: number) {
     if (!this.file) return;
     this.fontScale = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round((this.fontScale + delta) * 100) / 100));
-    this.flowEl.style.fontSize = `${this.fontScale}em`;
-    await this.app.fileManager.processFrontMatter(this.file, (fm) => {
+    this.flowEl.setCssStyles({ fontSize: `${this.fontScale}em` });
+    await this.app.fileManager.processFrontMatter(this.file, (fm: Record<string, unknown>) => {
       fm["feather-font-scale"] = this.fontScale;
     });
     new Notice(`Fonte deste livro: ${Math.round(this.fontScale * 100)}%`);

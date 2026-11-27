@@ -166,10 +166,8 @@ export default class FeathershelfPlugin extends Plugin {
   }
 
   private pickAndConvert(accept: string, getConverter: ConverterSupplier) {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.style.display = "none";
+    const input = createEl("input", { type: "file", attr: { accept } });
+    input.setCssStyles({ display: "none" });
     document.body.appendChild(input);
     input.addEventListener("change", async () => {
       const file = input.files?.[0];
@@ -184,10 +182,8 @@ export default class FeathershelfPlugin extends Plugin {
   // Formatos que o Calibre entende mas a gente não parseia direto — ele
   // converte pra EPUB primeiro, e daí reusamos o pipeline de EPUB normal.
   private pickAndConvertViaCalibre() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".mobi,.azw,.azw3,.fb2,.docx";
-    input.style.display = "none";
+    const input = createEl("input", { type: "file", attr: { accept: ".mobi,.azw,.azw3,.fb2,.docx" } });
+    input.setCssStyles({ display: "none" });
     document.body.appendChild(input);
     input.addEventListener("change", async () => {
       const file = input.files?.[0] as (File & { path?: string }) | undefined;
@@ -274,7 +270,7 @@ class FeathershelfSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "Feathershelf" });
+    new Setting(containerEl).setName("Feathershelf").setHeading();
 
     new Setting(containerEl)
       .setName("Pasta de destino")

@@ -473,6 +473,29 @@ Pedido do usuário: fazer tudo da lista exceto deixar a submissão oficial pro C
 - Release `0.1.0` publicado com os 4 artefatos que o Community Plugins exige: `manifest.json`, `main.js`, `pdf.worker.js`, `pdf-engine.js` — confirmado via `gh release view --json assets`.
 - **Não feito de propósito (por pedido explícito):** nenhum PR aberto em `obsidianmd/obsidian-releases` ainda — isso fica pra quando o usuário decidir que quer tornar o plugin descobrível de verdade pelo Community Plugins.
 
+### Auditoria pré-publicação (27/11/2026): segurança + aprovação no primeiro teste
+
+Pedido do usuário: "me garanta que o nosso projeto esteja apto a ser publicado... não quero nenhum código comprometedor... garanta que esse vai ser aprovado no primeiro teste."
+
+**Correção importante sobre o fluxo de publicação:** o comentário anterior sobre "abrir PR em obsidianmd/obsidian-releases" estava desatualizado — esse repositório tem PR desabilitado pra colaboradores externos. O fluxo real é via `community.obsidian.md` (site, login do próprio usuário com conta Obsidian + GitHub vinculado) — nenhum PR é aberto por código.
+
+**Segurança (grep completo em `src/`):** nenhum segredo/chave/token real (só a palavra "token" usada como nome de variável de placeholder de imagem); nenhum caminho absoluto da máquina do usuário ou nome de usuário do Windows vazando no código; nenhum `eval`, `execSync`, chamada de rede fora de localhost. `gh api .../secret-scanning/alerts` retornou vazio.
+
+**Auditoria completa com `eslint-plugin-obsidianmd`** (mesma regra que a diretoria do Obsidian roda no review automático — instalado localmente, config isolada sem os `ignores` do projeto, pra não mascarar nada):
+- **Erro real encontrado e corrigido:** as duas views customizadas (`BookView`, `LibraryView`) injetavam `<style>` direto em `document.head` via JS — proibido pela diretoria (`no-forbidden-elements`). Todo o CSS foi movido pra um `styles.css` de verdade na raiz do projeto, carregado automaticamente pelo Obsidian ao lado do `main.js` — o código de injeção dinâmica foi removido por completo.
+- `document.createElement` → `createEl()` global em todo código que já depende do Obsidian; mantido `document.createElement("canvas")` no `brailliant/converter.ts` vendorizado de propósito (usar `createEl` ali criaria uma dependência de runtime REAL do Obsidian nesse arquivo que o próprio comentário dele promete não ter).
+- `el.style.prop = valor` → `el.setCssStyles({...})` em toda parte (barra de progresso, zoom de fonte, redimensionamento de canvas, transform de página).
+- Heading cru na aba de configurações → `new Setting(...).setHeading()`.
+- `processFrontMatter`'s callback é tipado `any` pela própria API do Obsidian — anotado explicitamente como `Record<string, unknown>` em todos os 5 call sites, removendo todo acesso "unsafe" sem introduzir nenhum `any` novo no código do plugin.
+- Tipagem própria pro outline do `pdfjs-dist` (que usa `any[]` na própria definição recursiva) — `PdfOutlineNode` + `Parameters<...>` pra recuperar o tipo exato do argumento de `getPageIndex` sem precisar nomear um tipo não-exportado.
+- Removidos 2 arquivos de teste standalone genuinamente mortos (`epub/test-entry.ts`, `pdf/test-entry.ts` — nunca fizeram parte do build real) e 2 constantes mortas.
+- `workspace.activeLeaf` (depreciado) → `getActiveViewOfType(BookView) === this`.
+- 7 avisos de `no-nodejs-modules` no `calibre/bridge.ts` silenciados DE VERDADE (não suprimidos) — um `if (!Platform.isDesktopApp) return null` logo antes de cada `require()` lazy, que o linter rastreia e para de reclamar, e que também é uma melhoria real de defesa em profundidade.
+- Resultado final: **0 erros, 1 único aviso deliberado** (a criação de canvas no Brailliant vendorizado, mantida de propósito).
+- `manifest.json` revisado: descrição não contém "Obsidian", `authorUrl` aponta pro perfil (não pro repo), `minAppVersion` (1.4.0) confirmado como suficiente pra todas as APIs reais usadas (nenhuma tem `@since` acima disso).
+- Repositório: Issues habilitadas (padrão do `gh repo create`), nenhum `:has()`/`!important`/`display:contents` no CSS novo.
+- Release `0.1.0` recriado (tag + assets) incluindo o novo `styles.css` — nenhum usuário tinha baixado a versão anterior (download count zerado em todos os assets), seguro sobrescrever.
+
 
 
 ---

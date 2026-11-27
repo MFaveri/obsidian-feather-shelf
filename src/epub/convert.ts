@@ -120,7 +120,7 @@ async function resolvePendingImages(
       continue;
     }
     try {
-      const imgBuffer = bytes.slice().buffer as ArrayBuffer;
+      const imgBuffer = bytes.slice().buffer;
       // Checa a dimensão real ANTES de gastar o trabalho de converter —
       // pega filetes/réguas/ícones decorativos que o nome do arquivo não denunciou.
       const size = await probeImageSize(imgBuffer, mime);

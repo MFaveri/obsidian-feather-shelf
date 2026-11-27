@@ -13,7 +13,6 @@ export interface ZipEntry {
   data: Uint8Array;
 }
 
-const EOCD_SIG = 0x06054b50;
 const CENTRAL_SIG = 0x02014b50;
 const LOCAL_SIG = 0x04034b50;
 
@@ -38,7 +37,7 @@ async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
   // @ts-ignore DecompressionStream existe no lib.dom.d.ts moderno; o ts-ignore
   // cobre ambientes com @types/node antigos que ainda não o declaram globalmente.
   const ds = new DecompressionStream("deflate-raw");
-  const stream = new Blob([compressed.slice().buffer as ArrayBuffer]).stream().pipeThrough(ds);
+  const stream = new Blob([compressed.slice().buffer]).stream().pipeThrough(ds);
   const buf = await new Response(stream).arrayBuffer();
   return new Uint8Array(buf);
 }

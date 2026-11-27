@@ -8,10 +8,7 @@ function collapseWhitespace(s: string): string {
   return s.replace(/[ \t\n\r\f\v]+/g, " ");
 }
 
-const BLOCK_TAGS = new Set([
-  "p", "div", "section", "article", "blockquote", "ul", "ol", "li",
-  "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "hr", "br",
-]);
+
 
 export interface PendingImage {
   token: string;

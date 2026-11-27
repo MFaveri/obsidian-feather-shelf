@@ -266,7 +266,7 @@ export class ReadingTracker {
     const newPos = `^${block.id}`;
     const current = app.metadataCache.getFileCache(view.file)?.frontmatter?.["feather-last-pos"];
     if (current === newPos) return;
-    await app.fileManager.processFrontMatter(view.file, (fm) => {
+    await app.fileManager.processFrontMatter(view.file, (fm: Record<string, unknown>) => {
       fm["feather-last-pos"] = newPos;
       fm["feather-last-read"] = new Date().toISOString();
       // histórico de ritmo real (v2 do planejamento) — reusa o mesmo índice
@@ -292,7 +292,7 @@ export class ReadingTracker {
     const current = typeof fm?.["feather-font-scale"] === "number" ? fm["feather-font-scale"] : 1.0;
     const next = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round((current + delta) * 100) / 100));
     void app.fileManager
-      .processFrontMatter(file, (fm2) => {
+      .processFrontMatter(file, (fm2: Record<string, unknown>) => {
         fm2["feather-font-scale"] = next;
       })
       .then(() => {
@@ -308,7 +308,7 @@ export class ReadingTracker {
     if (!view || view.file?.path !== file.path) return;
     const fm = app.metadataCache.getFileCache(file)?.frontmatter;
     const scale = typeof fm?.["feather-font-scale"] === "number" ? fm["feather-font-scale"] : 1.0;
-    view.contentEl.style.fontSize = `${scale}em`;
+    view.contentEl.setCssStyles({ fontSize: `${scale}em` });
   }
 
   private insertComment(editor: Editor) {

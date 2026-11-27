@@ -37,84 +37,9 @@ interface BookRow {
   recentPace: number | null; // trechos/dia medidos de verdade no histórico — null se não há histórico suficiente
 }
 
-function injectLibraryStyles() {
-  const ID = "feathershelf-library-styles";
-  let style = document.getElementById(ID) as HTMLStyleElement | null;
-  if (!style) {
-    style = document.createElement("style");
-    style.id = ID;
-    document.head.appendChild(style);
-  }
-  style.textContent = `
-.feather-library-view { padding: 12px 16px; overflow-y: auto; height: 100%; }
-.feather-library-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.feather-library-header h2 { margin: 0; }
-.feather-library-empty { color: var(--text-muted); margin-top: 10%; text-align: center; }
-.feather-library-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 14px;
-  margin-top: 8px;
-}
-.feather-library-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.feather-library-card {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--background-secondary);
-  cursor: pointer;
-}
-.feather-library-card:hover { background: var(--background-modifier-hover); }
-/* Visão em lista: tudo numa linha só, em vez de empilhado num card quadrado. */
-.feather-library-card-list { flex-direction: row; align-items: center; gap: 16px; }
-.feather-library-card-list .feather-library-card-title { flex: 1 1 auto; -webkit-line-clamp: 1; }
-.feather-library-card-list .feather-library-card-author { flex: 0 0 160px; }
-.feather-library-card-list .feather-library-progress-col { flex: 0 0 160px; margin-top: 0; }
-.feather-library-card-title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.feather-library-card-author { font-size: 0.8em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.feather-library-progress-col {
-  margin-top: auto; /* empurra barra+%+meta juntos pro fim do card, logo acima do botão — não importa quanto texto tem acima (título/autor) */
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.feather-library-bar { height: 6px; border-radius: 3px; background: var(--background-modifier-border); overflow: hidden; }
-.feather-library-bar-fill { height: 100%; background: var(--interactive-accent); }
-.feather-library-percent { font-size: 0.75em; color: var(--text-muted); }
-.feather-library-plan { font-size: 0.75em; color: var(--text-muted); }
-.feather-library-plan.feather-plan-overdue { color: var(--text-error); font-weight: 600; }
-.feather-library-plan.feather-plan-done { color: var(--text-success); }
-.feather-library-status {
-  display: inline-block;
-  align-self: flex-start;
-  font-size: 0.7em;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 10px;
-  margin-bottom: 2px;
-}
-.feather-status-ontrack { background: var(--background-modifier-border); color: var(--text-normal); }
-.feather-status-ahead { background: var(--color-green, var(--text-success)); color: var(--text-on-accent, #fff); }
-.feather-status-behind { background: var(--color-red, var(--text-error)); color: var(--text-on-accent, #fff); }
-.feather-status-done { background: var(--interactive-accent); color: var(--text-on-accent, #fff); }
-.feather-library-goal-btn {
-  align-self: flex-start;
-  margin-top: 6px; /* o bloco de progresso acima já se encarrega de ficar colado no fim do card — o botão só segue logo depois */
-  font-size: 0.75em;
-  background: none;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
-  padding: 2px 6px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.feather-library-card-list .feather-library-goal-btn { margin-top: 0; margin-left: auto; align-self: center; flex: 0 0 auto; }
-.feather-library-goal-btn:hover { color: var(--text-normal); border-color: var(--text-muted); }
-`;
-}
+// CSS agora vem de styles.css (carregado automaticamente pelo Obsidian ao
+// lado do manifest.json/main.js) — nunca mais injetado via JS, que a
+// diretoria do Obsidian proíbe (regra obsidianmd/no-forbidden-elements).
 
 class TargetDateModal extends Modal {
   constructor(
@@ -184,7 +109,6 @@ export class LibraryView extends ItemView {
   }
 
   async onOpen() {
-    injectLibraryStyles();
     this.refresh();
   }
   async onClose() {}
@@ -253,7 +177,7 @@ export class LibraryView extends ItemView {
     const header = root.createDiv({ cls: "feather-library-header" });
     header.createEl("h2", { text: "Estante de livros" });
 
-    const controls = header.createDiv({ attr: { style: "display:flex; gap:8px; align-items:center;" } });
+    const controls = header.createDiv({ cls: "feather-library-controls" });
 
     const refreshBtn = controls.createEl("button", { text: "⟳", attr: { title: "Atualizar lista" } });
     refreshBtn.onclick = () => this.refresh();
@@ -319,7 +243,7 @@ export class LibraryView extends ItemView {
       }
 
       const bar = progressHost.createDiv({ cls: "feather-library-bar" });
-      bar.createDiv({ cls: "feather-library-bar-fill" }).style.width = `${book.percent}%`;
+      bar.createDiv({ cls: "feather-library-bar-fill" }).setCssStyles({ width: `${book.percent}%` });
       progressHost.createDiv({ cls: "feather-library-percent", text: book.total ? `${book.percent}%` : "não iniciado" });
 
       if (book.targetDate && book.total) {
@@ -374,7 +298,7 @@ export class LibraryView extends ItemView {
     // até o usuário remover a meta) — é o que divide "total do livro" por
     // "dias do plano inteiro" em partes iguais pro cálculo de status.
     const planStart = date ? book.planStart ?? new Date().toISOString().slice(0, 10) : null;
-    await this.app.fileManager.processFrontMatter(book.file, (fm) => {
+    await this.app.fileManager.processFrontMatter(book.file, (fm: Record<string, unknown>) => {
       if (date) {
         fm["feather-target-date"] = date;
         fm["feather-plan-start"] = planStart;

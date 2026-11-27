@@ -463,6 +463,16 @@ Essa era a ideia deixada de propósito fora da v1 do planejamento: não só "qua
 - Validado com simulação de 10 dias de leitura com ritmo variável (~15-17 trechos/dia): `computeRecentPace` devolveu 15.9/dia pros últimos 7 dias, consistente com a média real simulada; confirmado que salvar duas vezes no mesmo dia não duplica entrada; confirmado que com só 1 ponto no histórico a função devolve `null` sem quebrar.
 - Livros convertidos antes dessa mudança não têm histórico ainda — a linha de ritmo real só aparece depois de pelo menos 2 dias de leitura registrados a partir de agora. Não precisa de nenhuma migração (campo ausente é só `undefined`, tratado como array vazio).
 
+### Publicado (27/11/2026): repositório + primeiro release (sem abrir PR pra Obsidian ainda)
+
+Pedido do usuário: fazer tudo da lista exceto deixar a submissão oficial pro Community Plugins por último — preparar repo/release agora, não abrir o PR ainda.
+
+- README.md e CHANGELOG.md atualizados pra refletir as Fases 5 e 6 (modo paginado, estante, metas, status, ritmo real), que não estavam documentadas.
+- **Achado antes de publicar:** o primeiro `git add -A` ia commitar `test-fixtures/` com 2 EPUBs de livros reais com direito autoral (Coyote America, Dom Casmurro), além de vários HTMLs/bundles de spike avulsos na raiz (sobra de testes manuais de fases anteriores) — nada disso devia ir pra um repositório público. Removido tudo antes do commit real, confirmado por `git status` que nenhum `.epub`/`.pdf` entrou no commit final.
+- Repositório criado: https://github.com/MFaveri/obsidian-feather-shelf (público, via `gh repo create --push`).
+- Release `0.1.0` publicado com os 4 artefatos que o Community Plugins exige: `manifest.json`, `main.js`, `pdf.worker.js`, `pdf-engine.js` — confirmado via `gh release view --json assets`.
+- **Não feito de propósito (por pedido explícito):** nenhum PR aberto em `obsidianmd/obsidian-releases` ainda — isso fica pra quando o usuário decidir que quer tornar o plugin descobrível de verdade pelo Community Plugins.
+
 
 
 ---

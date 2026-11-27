@@ -4,6 +4,8 @@
 
 Feathershelf converts a book into one `.md` file: pure text, greppable, diffable in git, syncs anywhere, opens in literally any text editor. No attachments folder, no binary blobs, no second vault for "media". If the sibling plugin [Brailliant](https://github.com/MFaveri/obsidian-brailliant) is conceptually its cousin (images → text), Feathershelf is the same idea applied to whole books.
 
+> **⚠️ Early release, actively being tested.** This is a first public release — the core conversion/reading/library features work and have been tested on real books, but coverage is still limited (a handful of EPUBs/PDFs, one synthetic Calibre test file so far). Expect occasional rough edges, especially on unusual EPUB/PDF structures or exotic Calibre-only formats (MOBI/AZW3/FB2). Bug reports and odd-book repro cases are genuinely welcome — please [open an issue](https://github.com/MFaveri/obsidian-feather-shelf/issues) with what broke and, if you can, the file that triggered it. Back up anything important before converting, as with any early-stage plugin.
+
 ## Why
 
 A 400-page EPUB is a ZIP full of HTML, CSS, fonts and images. A scanned-looking PDF is often 50MB+. Neither greps, diffs cleanly, or opens in Notepad. Feathershelf throws away everything that isn't the actual words — chapters, paragraphs, the table of contents — and keeps the result readable, searchable and genuinely light.

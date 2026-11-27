@@ -496,6 +496,14 @@ Pedido do usuário: "me garanta que o nosso projeto esteja apto a ser publicado.
 - Repositório: Issues habilitadas (padrão do `gh repo create`), nenhum `:has()`/`!important`/`display:contents` no CSS novo.
 - Release `0.1.0` recriado (tag + assets) incluindo o novo `styles.css` — nenhum usuário tinha baixado a versão anterior (download count zerado em todos os assets), seguro sobrescrever.
 
+### Bug real (27/11/2026): release ficou em Draft, submissão rejeitada
+
+Usuário tentou submeter em `community.obsidian.md` e recebeu: "No release matches your manifest version". Causa real: o release `0.1.0` recriado na auditoria ficou marcado como **Draft** — invisível pra qualquer um sem acesso de escrita ao repo, inclusive o scanner da própria Obsidian, mesmo com tag e assets 100% corretos (`gh release view`, rodado como o dono autenticado, mostrava tudo normal, escondendo o problema).
+
+- Corrigido com `gh release edit 0.1.0 --draft=false`.
+- Validado de duas formas: `gh release list` (coluna `Latest`, não mais `Draft`) E a API pública sem autenticação (`curl https://api.github.com/repos/.../releases/tags/0.1.0`, `"draft": false`) — essa segunda é a que realmente importa, porque é o que um scanner externo (como o da Obsidian) de fato vê, diferente da CLI autenticada como dono.
+- Lição registrada na skill `obsidian-plugin-development`: sempre conferir `isDraft` depois de criar/recriar um release, mesmo sem ter passado `--draft` explicitamente — uma sequência de delete+recreate de tag pode deixar o release em draft sem nenhum aviso.
+
 
 
 ---

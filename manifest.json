@@ -1,0 +1,10 @@
+{
+  "id": "feathershelf",
+  "name": "Feathershelf",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Converte EPUB/PDF em notas Markdown leves, com leitura acompanhada.",
+  "author": "MFaveri",
+  "authorUrl": "https://github.com/MFaveri",
+  "isDesktopOnly": false
+}

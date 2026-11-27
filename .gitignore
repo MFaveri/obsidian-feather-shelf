@@ -1,0 +1,8 @@
+node_modules/
+*.log
+npm-debug.log*
+.DS_Store
+data.json
+test.webp
+test_b64.txt
+.obsidian-test-vault/

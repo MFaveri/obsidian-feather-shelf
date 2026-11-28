@@ -1,5 +1,17 @@
 // Utilidades compartilhadas entre os conversores (EPUB, PDF, ...).
 
+/** Decodifica uma string base64 pro texto UTF-8 original — usado pra
+ *  "desembrulhar" o pdfjs-dist/worker embutidos em main.js (ver
+ *  esbuild.config.mjs e main.ts: loadPdfEngine()). Passa por `TextDecoder`
+ *  em vez de só `atob()` puro, pra decodificar corretamente qualquer
+ *  caractere multi-byte que o código minificado contenha. */
+export function decodeBase64Text(b64: string): string {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
 export interface ConvertedBook {
   title: string;
   author: string;
@@ -181,7 +193,13 @@ export function yamlEscape(s: string): string {
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes.slice().buffer as ArrayBuffer);
+  // Reconstrói num ArrayBuffer de verdade (nunca um `as` assertion) — garante
+  // o tipo sem depender de como cada versão do TypeScript infere `.buffer`
+  // num typed array, que já causou inconsistência entre ambientes antes.
+  const copy = bytes.slice();
+  const buf = new ArrayBuffer(copy.byteLength);
+  new Uint8Array(buf).set(copy);
+  const digest = await crypto.subtle.digest("SHA-256", buf);
   return Array.from(new Uint8Array(digest))
     .slice(0, 8) // 8 bytes bastam pra identificar o arquivo, sem exagerar no tamanho
     .map((b) => b.toString(16).padStart(2, "0"))

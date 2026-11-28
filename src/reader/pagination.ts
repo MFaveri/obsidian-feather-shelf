@@ -7,9 +7,12 @@
 // 30 páginas num contêiner menor, âncoras de teste sempre caindo em
 // páginas crescentes e consistentes nos dois casos.
 
-export interface AnchorMap {
-  [blockId: string]: number; // id (sem o prefixo "feather-") -> índice da página (0-based)
-}
+// `Record<string, number>` (não uma `interface` com index signature) —
+// `Object.entries()` infere o tipo do valor de forma mais confiável contra
+// esse formato em toda versão do TypeScript; a interface com index
+// signature já causou um fallback pro overload genérico `[string, any][]`
+// nalgum ambiente de lint, cascateando em "unsafe" em todo uso de entries().
+export type AnchorMap = Record<string, number>; // id (sem o prefixo "feather-") -> índice da página (0-based)
 
 /** Troca cada marcador de block ref (^pN / ^sN / ^cN) por uma âncora HTML
  *  invisível, só na cópia em memória usada pra renderizar a view paginada

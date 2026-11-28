@@ -91,12 +91,20 @@ class CommentJumpModal extends FuzzySuggestModal<CommentEntry> {
 }
 
 /** Acessa a EditorView do CodeMirror 6 por baixo do wrapper do Obsidian.
- *  API não documentada (editor.cm) — qualquer formato inesperado cai no
+ *  API não documentada (editor.cm) — formato próprio (não `any`) com só os
+ *  campos que a gente realmente usa; qualquer formato inesperado cai no
  *  catch e a feature correspondente simplesmente não faz nada, sem quebrar
  *  o resto do plugin. */
-function getCmView(editor: Editor): any {
+interface CmViewLike {
+  scrollDOM: { scrollTop: number };
+  state: { doc: { lineAt(pos: number): { number: number } } };
+  lineBlockAtHeight(height: number): { from: number };
+}
+
+function getCmView(editor: Editor): CmViewLike | null {
   try {
-    return (editor as any).cm ?? null;
+    const cm = (editor as unknown as { cm?: unknown }).cm;
+    return (cm as CmViewLike | undefined) ?? null;
   } catch {
     return null;
   }
@@ -141,8 +149,8 @@ export class ReadingTracker {
     this.plugin.registerEvent(
       app.workspace.on("file-open", (file) => {
         if (!file || !isFeatherBook(app, file)) return;
-        setTimeout(() => this.restorePosition(file), 120);
-        setTimeout(() => this.applyFontScale(file), 120);
+        window.setTimeout(() => this.restorePosition(file), 120);
+        window.setTimeout(() => this.applyFontScale(file), 120);
       })
     );
 
@@ -157,7 +165,7 @@ export class ReadingTracker {
         if (this.scrollTimer) window.clearTimeout(this.scrollTimer);
         this.scrollTimer = window.setTimeout(() => this.saveCurrentPosition(), 800);
       },
-      { capture: true } as any
+      { capture: true }
     );
 
     this.plugin.addCommand({

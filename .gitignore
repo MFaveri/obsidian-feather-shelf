@@ -6,3 +6,6 @@ data.json
 test.webp
 test_b64.txt
 .obsidian-test-vault/
+pdf-engine.js
+pdf.worker.js
+eslint-sim.config.mjs

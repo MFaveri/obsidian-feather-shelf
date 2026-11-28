@@ -2,7 +2,7 @@
 // usando o CSS multi-column do próprio navegador pra reflow automático
 // (ver pagination.ts pra mais detalhes e o resultado do spike técnico).
 
-import { App, FuzzySuggestModal, ItemView, MarkdownRenderer, Notice, TFile, WorkspaceLeaf, type ViewStateResult } from "obsidian";
+import { App, BlockCache, FuzzySuggestModal, ItemView, MarkdownRenderer, Notice, TFile, WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { blockIdForPage, injectAnchors, measurePages, pageForBlockId, type AnchorMap } from "./pagination";
 import { appendReadingLogEntry, computeReadingProgress, parseReadingLog, serializeReadingLog } from "../shared";
 
@@ -310,7 +310,7 @@ export class BookView extends ItemView {
     if (!this.file) return;
     const cache = this.app.metadataCache.getFileCache(this.file);
     const headings = (cache?.headings ?? []).filter((h) => h.level === 2);
-    const blocks = cache?.blocks ?? {};
+    const blocks: Record<string, BlockCache> = cache?.blocks ?? {};
     const entries: ChapterEntry[] = [];
     for (const h of headings) {
       const match = Object.entries(blocks).find(

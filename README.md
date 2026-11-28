@@ -28,8 +28,8 @@ A 400-page EPUB is a ZIP full of HTML, CSS, fonts and images. A scanned-looking 
 ## Installation
 
 **Manual install (works today):**
-1. Download `manifest.json`, `main.js`, `styles.css`, `pdf.worker.js` and `pdf-engine.js` from the latest release.
-2. Copy all five into `<your vault>/.obsidian/plugins/feathershelf/`.
+1. Download `manifest.json`, `main.js` and `styles.css` from the latest release.
+2. Copy all three into `<your vault>/.obsidian/plugins/feathershelf/`.
 3. Reload Obsidian and enable **Feathershelf** in Settings → Community plugins.
 
 **Via [BRAT](https://github.com/TfTHacker/obsidian42-brat):** add the repo as a beta plugin.
@@ -94,7 +94,7 @@ Three more frontmatter fields appear only if you use the matching feature, all s
 3. **Minimize runtime dependencies.** Prefer native browser/Electron features over npm libraries. `pdfjs-dist` is the sole exception — extracting PDF text reliably is not worth reimplementing.
 4. **Minimize installed plugins.** Reading features (TOC, comments, resume) lean on native Obsidian capabilities (`%% %%` comments, block refs, the built-in Outline pane) instead of custom UI wherever the native feature already works.
 5. **One file per book.** Not a folder with one file per chapter — that's what makes the result genuinely light and portable.
-6. **A heavy dependency you accept ≠ a heavy dependency at boot.** `pdfjs-dist` never loads until the PDF command actually runs, via a dynamic `import()` of its own separate build chunk. The same applies to the Calibre bridge's Node built-ins, kept inside lazy `require()` calls so the plugin never breaks on mobile just by existing.
+6. **A heavy dependency you accept ≠ a heavy dependency at boot.** `pdfjs-dist` never loads until the PDF command actually runs: it (and its worker) travel as inert base64 text embedded in `main.js` — this is also why the plugin only ships 3 files, since the official Community Plugins installer only fetches `manifest.json`/`main.js`/`styles.css` from a release — and only turn into real code via a `Blob`/dynamic `import()` the first time a PDF is converted. The same applies to the Calibre bridge's Node built-ins, kept inside lazy `require()` calls so the plugin never breaks on mobile just by existing.
 
 ## Contributing
 

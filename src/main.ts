@@ -4,7 +4,8 @@ import { convertToEpubViaCalibre, findCalibre } from "./calibre/bridge";
 import { ReadingTracker, isFeatherBook } from "./reading";
 import { BookView, BOOK_VIEW_TYPE, openBookView } from "./reader/BookView";
 import { LibraryView, LIBRARY_VIEW_TYPE } from "./library/LibraryView";
-import type { ConvertedBook } from "./shared";
+import { decodeBase64Text, type ConvertedBook } from "./shared";
+import { PDF_ENGINE_B64, PDF_WORKER_B64 } from "./pdf/embedded-assets";
 
 interface FeathershelfSettings {
   destinationFolder: string; // pasta no vault onde os livros convertidos são criados
@@ -24,6 +25,14 @@ const DEFAULT_SETTINGS: FeathershelfSettings = {
 
 type Converter = (bytes: Uint8Array, sourceName: string) => Promise<ConvertedBook>;
 type ConverterSupplier = () => Promise<Converter>;
+
+// Tipo real do módulo carregado via import() dinâmico em loadPdfEngine() —
+// sem isso, o resultado do import() com um caminho não-literal (construído
+// em runtime via getResourcePath) tipa como `any`, o que o review da
+// diretoria do Obsidian rejeita (toda chamada/acesso em cima dele conta
+// como "unsafe"). `typeof import(...)` pega a forma real do módulo sem
+// precisar reexecutar nada — é só um tipo, resolvido em tempo de compilação.
+type PdfEngineModule = typeof import("./pdf/engine-entry");
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "-").trim().slice(0, 150) || "Livro sem título";
@@ -115,7 +124,8 @@ export default class FeathershelfPlugin extends Plugin {
   }
 
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const loaded = (await this.loadData()) as Partial<FeathershelfSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
   }
 
   async saveSettings() {
@@ -147,19 +157,25 @@ export default class FeathershelfPlugin extends Plugin {
   // O pdfjs-dist (única dependência externa do projeto, ~400KB minificado)
   // NÃO é importado no topo do arquivo — isso faria todo usuário pagar o
   // custo de parse/execução a cada abertura do Obsidian, mesmo quem nunca
-  // usa a conversão de PDF. Em vez disso, carrega sob demanda (import()
-  // dinâmico do pdf-engine.js, gerado como seu próprio arquivo ESM pelo
-  // esbuild) só na primeira vez que o comando de PDF roda, e fica em cache
-  // depois disso pra não recarregar em conversões seguintes.
+  // usa a conversão de PDF. Em vez de um arquivo solto no disco (o
+  // instalador oficial do Community Plugins só baixa manifest.json/main.js/
+  // styles.css de um release — qualquer outro arquivo nunca chegaria no
+  // disco de quem instala por ali, achado real do review da diretoria),
+  // ele e o worker vêm embutidos como texto base64 dentro do próprio
+  // main.js (ver esbuild.config.mjs) — decodificados e transformados num
+  // Blob URL só na primeira vez que o comando de PDF roda de verdade, e
+  // ficam em cache depois disso pra não repetir o trabalho.
   private async loadPdfEngine(): Promise<Converter> {
     if (this.pdfConvertCache) return this.pdfConvertCache;
-    const dir = this.manifest.dir;
-    if (!dir) throw new Error("Não consegui localizar a pasta do plugin (manifest.dir ausente).");
 
-    const enginePath = this.app.vault.adapter.getResourcePath(normalizePath(`${dir}/pdf-engine.js`));
-    const workerPath = this.app.vault.adapter.getResourcePath(normalizePath(`${dir}/pdf.worker.js`));
-    const engine = await import(/* @vite-ignore */ enginePath);
-    engine.configureWorker(workerPath);
+    const engineUrl = URL.createObjectURL(
+      new Blob([decodeBase64Text(PDF_ENGINE_B64)], { type: "text/javascript" })
+    );
+    const workerUrl = URL.createObjectURL(
+      new Blob([decodeBase64Text(PDF_WORKER_B64)], { type: "text/javascript" })
+    );
+    const engine = (await import(/* @vite-ignore */ engineUrl)) as PdfEngineModule;
+    engine.configureWorker(workerUrl);
 
     this.pdfConvertCache = engine.convertPdf;
     return engine.convertPdf;
@@ -169,12 +185,14 @@ export default class FeathershelfPlugin extends Plugin {
     const input = createEl("input", { type: "file", attr: { accept } });
     input.setCssStyles({ display: "none" });
     document.body.appendChild(input);
-    input.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      document.body.removeChild(input);
-      if (!file) return;
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      await this.convertAndSave(bytes, file.name, getConverter);
+    input.addEventListener("change", () => {
+      void (async () => {
+        const file = input.files?.[0];
+        document.body.removeChild(input);
+        if (!file) return;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        await this.convertAndSave(bytes, file.name, getConverter);
+      })();
     });
     input.click();
   }
@@ -185,11 +203,13 @@ export default class FeathershelfPlugin extends Plugin {
     const input = createEl("input", { type: "file", attr: { accept: ".mobi,.azw,.azw3,.fb2,.docx" } });
     input.setCssStyles({ display: "none" });
     document.body.appendChild(input);
-    input.addEventListener("change", async () => {
-      const file = input.files?.[0] as (File & { path?: string }) | undefined;
-      document.body.removeChild(input);
-      if (!file) return;
-      await this.convertViaCalibreAndSave(file);
+    input.addEventListener("change", () => {
+      void (async () => {
+        const file = input.files?.[0] as (File & { path?: string }) | undefined;
+        document.body.removeChild(input);
+        if (!file) return;
+        await this.convertViaCalibreAndSave(file);
+      })();
     });
     input.click();
   }
@@ -270,7 +290,6 @@ class FeathershelfSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    new Setting(containerEl).setName("Feathershelf").setHeading();
 
     new Setting(containerEl)
       .setName("Pasta de destino")

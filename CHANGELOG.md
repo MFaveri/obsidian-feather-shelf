@@ -51,8 +51,9 @@ Initial implementation, built in phases:
 - Zero errors and one single, deliberate warning remain (the vendored Brailliant canvas creation, kept framework-agnostic on purpose) — confirmed with the same `eslint-plugin-obsidianmd` recommended config the community directory's automated review runs, via a throwaway config bypassing this project's own (narrower) local ignores.
 - Also checked and confirmed clean: no hardcoded secrets/keys/tokens, no personal file paths or usernames, no `eval`, no non-localhost network calls, `manifest.json`'s `description` doesn't contain the word "Obsidian", `authorUrl` points at the author's profile (not the repo), `minAppVersion` matches the real minimum required by every Obsidian API actually used, GitHub secret-scanning reports zero alerts, and repository Issues are enabled.
 
-### Real community-review findings (first submission to `community.obsidian.md`) — fixed beyond what the local audit above caught
-The local `eslint-plugin-obsidianmd` pass above was a simulation and missed several real findings; fixed each one directly against the bot's own report instead of trusting the simulation further:
+## [0.1.1] — 2026-11-28
+
+Fixes from the first real submission to `community.obsidian.md` — the local `eslint-plugin-obsidianmd` simulation above missed several real findings; fixed each one directly against the bot's own report instead of trusting the simulation further:
 - **Release had no matching GitHub release for the manifest version** — recreating the `0.1.0` release (while re-pointing its tag at the audited commit) had desynced it from `manifest.json`; fixed by re-tagging and recreating the release so both match exactly, with no `v` prefix.
 - **`minAppVersion` ("1.4.0") was lower than what the code actually needs** — `processFrontMatter` is `@since 1.4.4`; bumped `minAppVersion` and `versions.json` to `1.4.4`.
 - **Settings heading repeated the plugin's own name** ("Feathershelf") — not allowed (the tab already shows the plugin name); removed the heading entirely.

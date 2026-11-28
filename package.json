@@ -1,6 +1,6 @@
 {
   "name": "obsidian-feathershelf",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Converte EPUB/PDF em notas Markdown leves, com leitura acompanhada.",
   "main": "main.js",
   "scripts": {

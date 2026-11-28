@@ -4,7 +4,7 @@
 
 import { App, BlockCache, FuzzySuggestModal, ItemView, MarkdownRenderer, Notice, TFile, WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { blockIdForPage, injectAnchors, measurePages, pageForBlockId, type AnchorMap } from "./pagination";
-import { appendReadingLogEntry, computeReadingProgress, parseReadingLog, serializeReadingLog } from "../shared";
+import { appendReadingLogEntry, computeReadingProgress, parseReadingLog, readFrontmatterNumber, serializeReadingLog } from "../shared";
 
 export const BOOK_VIEW_TYPE = "feathershelf-book-view";
 
@@ -174,7 +174,7 @@ export class BookView extends ItemView {
     this.file = file;
     this.renderedOnce = false;
     const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    this.fontScale = typeof fm?.["feather-font-scale"] === "number" ? fm["feather-font-scale"] : 1;
+    this.fontScale = readFrontmatterNumber(fm, "feather-font-scale", 1);
     this.flowEl.setCssStyles({ fontSize: `${this.fontScale}em` });
 
     const raw = await this.app.vault.read(file);
@@ -313,10 +313,17 @@ export class BookView extends ItemView {
     const blocks: Record<string, BlockCache> = cache?.blocks ?? {};
     const entries: ChapterEntry[] = [];
     for (const h of headings) {
-      const match = Object.entries(blocks).find(
-        ([id, b]) => /^c\d+$/.test(id) && b.position.start.line === h.position.start.line
-      );
-      if (match) entries.push({ heading: h.heading, blockId: `^${match[0]}` });
+      // `Object.keys()` + indexação explícita em vez de `Object.entries()`
+      // + desestruturação — ver o comentário em reading.ts.
+      let matchId: string | null = null;
+      for (const id of Object.keys(blocks)) {
+        const b: BlockCache = blocks[id];
+        if (/^c\d+$/.test(id) && b.position.start.line === h.position.start.line) {
+          matchId = id;
+          break;
+        }
+      }
+      if (matchId) entries.push({ heading: h.heading, blockId: `^${matchId}` });
     }
     if (!entries.length) {
       new Notice("Este livro não tem capítulos marcados (## ) no índice.");

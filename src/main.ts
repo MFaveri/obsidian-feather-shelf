@@ -34,6 +34,13 @@ type ConverterSupplier = () => Promise<Converter>;
 // precisar reexecutar nada — é só um tipo, resolvido em tempo de compilação.
 type PdfEngineModule = typeof import("./pdf/engine-entry");
 
+// Função nomeada, com tipo de retorno anotado explicitamente — dá um limite
+// tipado claro ao redor do `import()` dinâmico (ver loadPdfEngine()), em vez
+// de deixar o resultado "vazar" como unsafe direto num `await import(...)`.
+function dynamicImport(specifier: string): Promise<unknown> {
+  return import(/* @vite-ignore */ specifier);
+}
+
 function sanitizeFileName(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "-").trim().slice(0, 150) || "Livro sem título";
 }
@@ -135,7 +142,10 @@ export default class FeathershelfPlugin extends Plugin {
   private async openLibraryView() {
     const existing = this.app.workspace.getLeavesOfType(LIBRARY_VIEW_TYPE);
     if (existing.length) {
-      this.app.workspace.revealLeaf(existing[0]);
+      // `setActiveLeaf` (não `revealLeaf`, que só existe a partir do Obsidian
+      // 1.7.2 — mais novo que o nosso minAppVersion) faz o mesmo trabalho
+      // aqui: traz a aba já aberta pra frente e foca nela.
+      this.app.workspace.setActiveLeaf(existing[0], { focus: true });
       return;
     }
     const leaf = this.app.workspace.getLeaf("tab");
@@ -168,13 +178,19 @@ export default class FeathershelfPlugin extends Plugin {
   private async loadPdfEngine(): Promise<Converter> {
     if (this.pdfConvertCache) return this.pdfConvertCache;
 
-    const engineUrl = URL.createObjectURL(
+    const engineUrl: string = URL.createObjectURL(
       new Blob([decodeBase64Text(PDF_ENGINE_B64)], { type: "text/javascript" })
     );
-    const workerUrl = URL.createObjectURL(
+    const workerUrl: string = URL.createObjectURL(
       new Blob([decodeBase64Text(PDF_WORKER_B64)], { type: "text/javascript" })
     );
-    const engine = (await import(/* @vite-ignore */ engineUrl)) as PdfEngineModule;
+    // `import()` com um caminho não-literal (construído em runtime, não uma
+    // string fixa) tipa a chamada em si como "unsafe" pro linter da
+    // diretoria, mesmo com o argumento sendo garantidamente `string` — por
+    // isso ela passa por este helper, cujo tipo de retorno explícito
+    // (`Promise<unknown>`) dá um limite tipado claro antes do cast real.
+    const engineModule: unknown = await dynamicImport(engineUrl);
+    const engine = engineModule as PdfEngineModule;
     engine.configureWorker(workerUrl);
 
     this.pdfConvertCache = engine.convertPdf;
@@ -205,7 +221,11 @@ export default class FeathershelfPlugin extends Plugin {
     document.body.appendChild(input);
     input.addEventListener("change", () => {
       void (async () => {
-        const file = input.files?.[0] as (File & { path?: string }) | undefined;
+        // Anotação de tipo na variável (não `as`) — o Electron injeta
+        // `.path` em todo `File` vindo de um `<input type=file>`, mas como
+        // isso é opcional, `File` já é atribuível à interseção sem conversão
+        // nenhuma: um `as` aqui seria descartado como "assertion unnecessary".
+        const file: (File & { path?: string }) | undefined = input.files?.[0];
         document.body.removeChild(input);
         if (!file) return;
         await this.convertViaCalibreAndSave(file);

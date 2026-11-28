@@ -12,6 +12,33 @@ export function decodeBase64Text(b64: string): string {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
+// A própria API do Obsidian tipa `FrontMatterCache` como `[key: string]: any`
+// — qualquer leitura direta de uma chave dinâmica do frontmatter "vaza"
+// `any` pro resto do código (cascata de "unsafe assignment/argument" no
+// linter da diretoria). Esses dois helpers passam pelo valor via `unknown`
+// explicitamente, então nunca devolvem `any` em lugar nenhum.
+export function readFrontmatterString(
+  fm: Record<string, unknown> | undefined | null,
+  key: string
+): string | null {
+  const v: unknown = fm?.[key];
+  return typeof v === "string" ? v : null;
+}
+
+export function readFrontmatterNumber(
+  fm: Record<string, unknown> | undefined | null,
+  key: string,
+  fallback: number
+): number {
+  const v: unknown = fm?.[key];
+  return typeof v === "number" ? v : fallback;
+}
+
+export function readFrontmatterBoolean(fm: Record<string, unknown> | undefined | null, key: string): boolean {
+  const v: unknown = fm?.[key];
+  return v === true;
+}
+
 export interface ConvertedBook {
   title: string;
   author: string;
@@ -200,10 +227,15 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const buf = new ArrayBuffer(copy.byteLength);
   new Uint8Array(buf).set(copy);
   const digest = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(digest))
-    .slice(0, 8) // 8 bytes bastam pra identificar o arquivo, sem exagerar no tamanho
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  // Indexação explícita em vez de `Array.from(...).map(...)` — alguns
+  // ambientes de lint/TS (sem `DOM.Iterable` no `lib`) não resolvem bem o
+  // tipo de `Array.from()` sobre um typed array, vazando `any`/"unsafe".
+  const digestBytes = new Uint8Array(digest);
+  let hex = "";
+  for (let i = 0; i < digestBytes.length && i < 8; i++) {
+    hex += digestBytes[i].toString(16).padStart(2, "0"); // 8 bytes bastam pra identificar o arquivo, sem exagerar no tamanho
+  }
+  return hex;
 }
 
 export function buildFrontmatter(opts: {

@@ -3,13 +3,22 @@
 // recursos nativos do Obsidian (frontmatter, block references ^id,
 // comentários %% %%) — nenhuma UI nova além do essencial.
 
-import { App, Editor, FuzzySuggestModal, MarkdownView, Notice, Plugin, TFile } from "obsidian";
-import { RESUME_BLOCK_RE, appendReadingLogEntry, computeReadingProgress, parseReadingLog, serializeReadingLog } from "./shared";
+import { App, BlockCache, Editor, FuzzySuggestModal, MarkdownView, Notice, Plugin, TFile } from "obsidian";
+import {
+  RESUME_BLOCK_RE,
+  appendReadingLogEntry,
+  computeReadingProgress,
+  parseReadingLog,
+  readFrontmatterBoolean,
+  readFrontmatterNumber,
+  readFrontmatterString,
+  serializeReadingLog,
+} from "./shared";
 
 export function isFeatherBook(app: App, file: TFile | null): boolean {
   if (!file) return false;
   const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-  return fm?.["feather-book"] === true;
+  return readFrontmatterBoolean(fm, "feather-book");
 }
 
 const FONT_MIN = 0.6;
@@ -122,11 +131,16 @@ function lineAtScrollTop(editor: Editor): number | null {
 }
 
 function nearestResumeBlock(app: App, file: TFile, line: number): { id: string; line: number } | null {
-  const blocks = app.metadataCache.getFileCache(file)?.blocks;
+  const blocks: Record<string, BlockCache> | undefined = app.metadataCache.getFileCache(file)?.blocks;
   if (!blocks) return null;
   let best: { id: string; line: number } | null = null;
-  for (const [id, block] of Object.entries(blocks)) {
+  // `Object.keys()` + indexação explícita em vez de `Object.entries()` +
+  // desestruturação — alguns ambientes de lint/TS não resolvem a sobrecarga
+  // genérica de `Object.entries()` (caem no overload `[string, any][]`),
+  // disparando uma cascata de "unsafe" mesmo com `blocks` bem tipado.
+  for (const id of Object.keys(blocks)) {
     if (!RESUME_BLOCK_RE.test(id)) continue;
+    const block: BlockCache = blocks[id];
     const blockLine = block.position.start.line;
     if (blockLine <= line && (!best || blockLine > best.line)) {
       best = { id, line: blockLine };
@@ -250,8 +264,8 @@ export class ReadingTracker {
   private restorePosition(file: TFile) {
     const app = this.plugin.app;
     const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-    const pos = fm?.["feather-last-pos"];
-    if (!pos || typeof pos !== "string") return;
+    const pos = readFrontmatterString(fm, "feather-last-pos");
+    if (!pos) return;
     const id = pos.replace(/^\^/, "");
     const block = app.metadataCache.getFileCache(file)?.blocks?.[id];
     if (!block) return;
@@ -272,7 +286,8 @@ export class ReadingTracker {
     const block = nearestResumeBlock(app, view.file, line);
     if (!block) return;
     const newPos = `^${block.id}`;
-    const current = app.metadataCache.getFileCache(view.file)?.frontmatter?.["feather-last-pos"];
+    const currentFm = app.metadataCache.getFileCache(view.file)?.frontmatter;
+    const current = readFrontmatterString(currentFm, "feather-last-pos");
     if (current === newPos) return;
     await app.fileManager.processFrontMatter(view.file, (fm: Record<string, unknown>) => {
       fm["feather-last-pos"] = newPos;
@@ -297,7 +312,7 @@ export class ReadingTracker {
     if (!file || !isFeatherBook(app, file)) return false;
     if (checking) return true;
     const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-    const current = typeof fm?.["feather-font-scale"] === "number" ? fm["feather-font-scale"] : 1.0;
+    const current = readFrontmatterNumber(fm, "feather-font-scale", 1.0);
     const next = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round((current + delta) * 100) / 100));
     void app.fileManager
       .processFrontMatter(file, (fm2: Record<string, unknown>) => {
@@ -315,7 +330,7 @@ export class ReadingTracker {
     const view = app.workspace.getActiveViewOfType(MarkdownView);
     if (!view || view.file?.path !== file.path) return;
     const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-    const scale = typeof fm?.["feather-font-scale"] === "number" ? fm["feather-font-scale"] : 1.0;
+    const scale = readFrontmatterNumber(fm, "feather-font-scale", 1.0);
     view.contentEl.setCssStyles({ fontSize: `${scale}em` });
   }
 

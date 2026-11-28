@@ -57,7 +57,11 @@ export function pageForBlockId(anchorMap: AnchorMap, blockId: string): number | 
  *  reading.ts, só que operando sobre página em vez de linha). */
 export function blockIdForPage(anchorMap: AnchorMap, page: number): string | null {
   let best: { id: string; page: number } | null = null;
-  for (const [id, p] of Object.entries(anchorMap)) {
+  // `Object.keys()` + indexação explícita em vez de `Object.entries()` —
+  // ver o mesmo comentário em reading.ts: nem todo ambiente de lint/TS
+  // resolve a sobrecarga genérica de `Object.entries()`.
+  for (const id of Object.keys(anchorMap)) {
+    const p: number = anchorMap[id];
     if (p <= page && (!best || p > best.page)) best = { id, page: p };
   }
   return best ? `^${best.id}` : null;

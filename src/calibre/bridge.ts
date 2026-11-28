@@ -22,10 +22,44 @@ const UNIX_CANDIDATES = [
   "/Applications/calibre.app/Contents/MacOS/ebook-convert",
 ];
 
-async function loadExecFileAsync() {
+// Interfaces mínimas pro que usamos de cada módulo nativo do Node.
+// O linter do review da comunidade pode rodar sem `@types/node`, caso em que
+// `await import("child_process")` etc. tipam como `any`/error e disparam
+// cascata de `no-unsafe-*`. Passar o resultado por `asTyped<T>(mod: unknown)`
+// isola a fronteira sem `any` e sem `as` redundante quando `@types/node` existe.
+interface ExecFileOptions {
+  timeout?: number;
+  maxBuffer?: number;
+}
+interface ChildProcessModule {
+  execFile: unknown;
+}
+type ExecFileAsync = (file: string, args: string[], options?: ExecFileOptions) => Promise<{ stdout: string; stderr: string }>;
+interface UtilModule {
+  promisify(fn: unknown): ExecFileAsync;
+}
+interface FsPromisesApi {
+  readFile(path: string): Promise<Uint8Array>;
+  unlink(path: string): Promise<void>;
+}
+interface FsModule {
+  promises: FsPromisesApi;
+}
+interface OsModule {
+  tmpdir(): string;
+}
+interface PathModule {
+  join(...parts: string[]): string;
+}
+
+function asTyped<T>(mod: unknown): T {
+  return mod as T;
+}
+
+async function loadExecFileAsync(): Promise<ExecFileAsync> {
   if (!Platform.isDesktop) throw new Error("Calibre só funciona no Obsidian desktop.");
-  const cp = await import("child_process");
-  const util = await import("util");
+  const cp = asTyped<ChildProcessModule>(await import("child_process"));
+  const util = asTyped<UtilModule>(await import("util"));
   return util.promisify(cp.execFile);
 }
 
@@ -54,9 +88,9 @@ export async function findCalibre(): Promise<string | null> {
 export async function convertToEpubViaCalibre(calibreBin: string, inputPath: string): Promise<Uint8Array> {
   if (!Platform.isDesktop) throw new Error("Calibre só funciona no Obsidian desktop.");
   const execFileAsync = await loadExecFileAsync();
-  const fs = await import("fs");
-  const os = await import("os");
-  const path = await import("path");
+  const fs = asTyped<FsModule>(await import("fs"));
+  const os = asTyped<OsModule>(await import("os"));
+  const path = asTyped<PathModule>(await import("path"));
 
   const outputPath = path.join(os.tmpdir(), `feathershelf-${Date.now()}-${Math.random().toString(36).slice(2)}.epub`);
   try {

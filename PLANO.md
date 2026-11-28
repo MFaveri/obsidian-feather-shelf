@@ -548,3 +548,23 @@ obsidian-feather-shelf/
 2. Rodar a Fase 0 (spikes técnicos) pra validar `DecompressionStream` e `pdfjs-dist` antes de escrever o plugin de verdade.
 3. Criar o scaffold do projeto (igual ao Brailliant).
 4. Implementar Fase 1 (EPUB → Markdown) e testar com 2-3 EPUBs reais da sua biblioteca.
+
+---
+
+## 10. Review real do community.obsidian.md (28/11/2026) — correções pós-submissão
+
+A primeira submissão real voltou com achados que a simulação local do `eslint-plugin-obsidianmd` (seção 41-52 do CHANGELOG) não pegou. Corrigidos item a item contra o relatório real, não contra a simulação:
+
+- **Erro de versão do release** ("No release matches your manifest version") — causa raiz: a recriação anterior do release 0.1.0 reapontou a TAG pro commit errado (a recriação usou `git tag 0.1.0` sem `-f`, que falhou silenciosamente por já existir local, e o push seguinte empurrou a tag antiga). Corrigido apagando tag local+remota e recriando com `git tag 0.1.0 HEAD` explícito — confirmado via `gh release view --json tagName,targetCommitish` que a tag aponta pro commit certo.
+- **`minAppVersion` desatualizado** (`1.4.0` → `1.4.4`, `processFrontMatter` é `@since 1.4.4`) + `versions.json` corrigido de conteúdo malformado pra `{"0.1.0":"1.4.4"}`.
+- **Heading duplicando o nome do plugin** na aba de configurações — removido.
+- **`import()` dinâmico com `any`** — tipado via `type PdfEngineModule = typeof import(...)`.
+- **`calibre/bridge.ts`**: retipado sem `any` cru de `require()`; guard `Platform.isDesktopApp` movido pra DENTRO de cada função que chama `require()` (não só no chamador).
+- **`editor.cm` (CodeMirror 6) com `any`** — interface própria `CmViewLike`.
+- **`AnchorMap` como `interface` com index signature quebrava a inferência de `Object.entries()`** (caía no overload `[string, any][]`) — trocado por `type AnchorMap = Record<string, number>`. Mesmo problema em `cache?.blocks ?? {}` (união com `{}` genérico) — corrigido com anotação explícita `Record<string, BlockCache>`.
+- **Dois `addEventListener("change", async () => {...})`** retornando Promise onde `void` era esperado — callback externo virou síncrono, chamando uma IIFE `async` interna marcada com `void`.
+- **`loadSettings()` espalhando `await this.loadData()` (tipo `any` da própria API) direto no `Object.assign`** — corrigido com um cast único logo após o await.
+- **Dois `setTimeout` sem `window.`** e um `as any` desnecessário — corrigidos.
+- **Achado arquitetural real, não cosmético**: o release tinha `pdf-engine.js`/`pdf.worker.js` como arquivos soltos — o instalador oficial do Community Plugins só baixa `manifest.json`/`main.js`/`styles.css` de um release, então esses dois arquivos NUNCA chegariam no disco de quem instala pelo caminho oficial, quebrando a conversão de PDF silenciosamente pra essas pessoas. Resolvido embutindo os dois como texto base64 dentro do próprio `main.js`: `esbuild.config.mjs` agora builda o `pdfjs-dist`/worker EM MEMÓRIA (`write:false`) e gera `src/pdf/embedded-assets.ts` (committado, do mesmo jeito que `main.js` já é) antes de buildar o `main.ts` que importa dele. Em runtime, `loadPdfEngine()` decodifica o base64, cria `Blob`+`URL.createObjectURL()` e faz `import()` dinâmico/configura o Worker a partir daí — só na primeira conversão de PDF, mantendo o custo de boot zero pra quem nunca usa. **Validado de ponta a ponta antes de publicar**: gerado um PDF de teste real via Calibre, servido os artefatos reais extraídos do `main.js` buildado num servidor HTTP local, e rodado tudo num browser real (Chromium) — `import()` ESM de `blob:` URL, Worker clássico de `blob:` URL, round-trip base64/UTF-8, e a conversão de PDF propriamente dita, todos confirmados funcionando com o código real (não um teste de brinquedo).
+- Release `0.1.0` recriado com só 3 arquivos (`manifest.json`, `main.js`, `styles.css`); `pdf-engine.js`/`pdf.worker.js` removidos do repositório e adicionados ao `.gitignore` (não são mais gerados como arquivos soltos).
+- Pendência aberta, não-bloqueante: recomendação (não erro) de artifact attestations nos assets do release — exigiria um workflow de CI assinado em vez de `gh release create` manual; deixado pra uma iteração pós-lançamento.

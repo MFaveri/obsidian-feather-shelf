@@ -4,21 +4,10 @@
 // pipeline de EPUB já existente. Sem Calibre, o comando avisa claramente e
 // não quebra nada (ver PLANO.md §3.1).
 //
-// Desktop-only: usa módulos nativos do Node (child_process/fs/os/path) que
-// o Electron do Obsidian expõe no processo de renderização. IMPORTANTE: os
-// `require()` abaixo são chamados DE DENTRO das funções, nunca no topo do
-// arquivo — um `import` normal no topo executaria no load do plugin
-// inteiro, em qualquer plataforma, e quebraria o Obsidian Mobile (que não
-// tem esses módulos). `require()` dentro da função só executa quando a
-// função é chamada — ou seja, nunca no mobile, onde ninguém chama isso.
-// Cada função abaixo também confirma Platform.isDesktopApp antes de
-// chamar require() — nenhum desses módulos é tocado fora do desktop.
-//
-// O review automático da diretoria do Obsidian ainda assim avisa
-// (Warning, não Error) sobre esses `require()` de módulo nativo — é o
-// trade-off aceito e documentado dessa arquitetura: a alternativa seria um
-// `import` estático no topo do arquivo, que quebraria o Obsidian Mobile
-// de verdade (ver acima), então o aviso é esperado e intencional.
+// Desktop-only: usa módulos nativos do Node (child_process/fs/os/path/util)
+// via `import()` dinâmico dentro das funções, sempre guardado por
+// `Platform.isDesktop` — nunca no topo do arquivo, para não quebrar o
+// Obsidian Mobile.
 
 import { Platform } from "obsidian";
 
@@ -33,53 +22,21 @@ const UNIX_CANDIDATES = [
   "/Applications/calibre.app/Contents/MacOS/ebook-convert",
 ];
 
-// Interfaces mínimas pro que a gente realmente usa de cada módulo nativo —
-// nenhuma vem de `typeof import(...)` (que alguns ambientes de lint/
-// typecheck não resolvem igual pro resultado de um `require()` com string
-// literal, gerando falso positivo de "any"). Passando pelo `unknown`
-// explicitamente e então por essas interfaces próprias, o tipo final nunca
-// é `any` em lugar nenhum — elimina a cascata de "unsafe assignment/call/
-// member access" que `any` dispara.
-interface ExecFileOptions {
-  timeout?: number;
-  maxBuffer?: number;
-}
-interface ChildProcessModule {
-  execFile: unknown; // assinatura real tem várias sobrecargas — só repassamos pro promisify
-}
-type ExecFileAsync = (file: string, args: string[], options?: ExecFileOptions) => Promise<{ stdout: string; stderr: string }>;
-interface UtilModule {
-  promisify(fn: unknown): unknown;
-}
-interface FsPromisesApi {
-  readFile(path: string): Promise<Buffer>;
-  unlink(path: string): Promise<void>;
-}
-interface FsModule {
-  promises: FsPromisesApi;
-}
-interface OsModule {
-  tmpdir(): string;
-}
-interface PathModule {
-  join(...parts: string[]): string;
-}
-
-function loadExecFileAsync(): ExecFileAsync {
-  if (!Platform.isDesktopApp) throw new Error("Calibre só funciona no Obsidian desktop.");
-  const cp = require("child_process") as unknown as ChildProcessModule;
-  const util = require("util") as unknown as UtilModule;
-  return util.promisify(cp.execFile) as ExecFileAsync;
+async function loadExecFileAsync() {
+  if (!Platform.isDesktop) throw new Error("Calibre só funciona no Obsidian desktop.");
+  const cp = await import("child_process");
+  const util = await import("util");
+  return util.promisify(cp.execFile);
 }
 
 /** Procura o `ebook-convert` do Calibre: primeiro no PATH, depois nos
  *  locais de instalação padrão por sistema operacional. Retorna o caminho
  *  usável, ou null se não achar nada (usuário provavelmente não tem Calibre). */
 export async function findCalibre(): Promise<string | null> {
-  if (!Platform.isDesktopApp) return null; // Node builtins abaixo só existem no desktop
-  const execFileAsync = loadExecFileAsync();
+  if (!Platform.isDesktop) return null;
+  const execFileAsync = await loadExecFileAsync();
 
-  const candidates = ["ebook-convert", ...(process.platform === "win32" ? WINDOWS_CANDIDATES : UNIX_CANDIDATES)];
+  const candidates = ["ebook-convert", ...(Platform.isWin ? WINDOWS_CANDIDATES : UNIX_CANDIDATES)];
   for (const bin of candidates) {
     try {
       await execFileAsync(bin, ["--version"], { timeout: 5000 });
@@ -95,11 +52,11 @@ export async function findCalibre(): Promise<string | null> {
  *  temporário (o `ebook-convert` só trabalha com caminhos de arquivo, não
  *  com bytes em memória). Limpa o temporário mesmo se a conversão falhar. */
 export async function convertToEpubViaCalibre(calibreBin: string, inputPath: string): Promise<Uint8Array> {
-  if (!Platform.isDesktopApp) throw new Error("Calibre só funciona no Obsidian desktop."); // Node builtins abaixo só existem no desktop
-  const execFileAsync = loadExecFileAsync();
-  const fs = require("fs") as unknown as FsModule;
-  const os = require("os") as unknown as OsModule;
-  const path = require("path") as unknown as PathModule;
+  if (!Platform.isDesktop) throw new Error("Calibre só funciona no Obsidian desktop.");
+  const execFileAsync = await loadExecFileAsync();
+  const fs = await import("fs");
+  const os = await import("os");
+  const path = await import("path");
 
   const outputPath = path.join(os.tmpdir(), `feathershelf-${Date.now()}-${Math.random().toString(36).slice(2)}.epub`);
   try {

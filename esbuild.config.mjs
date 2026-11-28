@@ -31,24 +31,15 @@ async function buildPdfAssets() {
     entryPoints: ["src/pdf/worker-entry.ts"],
     write: false,
   });
-  const engineResult = await esbuild.build({
-    ...commonOpts,
-    format: "esm",
-    entryPoints: ["src/pdf/engine-entry.ts"],
-    write: false,
-  });
 
   const workerB64 = Buffer.from(workerResult.outputFiles[0].text, "utf-8").toString("base64");
-  const engineB64 = Buffer.from(engineResult.outputFiles[0].text, "utf-8").toString("base64");
 
   const generated = `// ARQUIVO GERADO automaticamente pelo build (esbuild.config.mjs) — não editar à mão.
-// pdfjs-dist + o worker clássico embutidos como base64: nunca executam no
+// Worker clássico do pdfjs-dist embutido como base64: nunca executa no
 // boot do Obsidian (texto inerte até loadPdfEngine() decodificar e criar um
-// Blob URL pra importar/usar como worker) — viajam dentro do próprio
-// main.js, funcionando em qualquer forma de instalação (oficial, BRAT,
-// manual). Rode \`npm run build\` de novo depois de editar qualquer coisa em
-// src/pdf/engine-entry.ts, src/pdf/worker-entry.ts ou o que eles importam.
-export const PDF_ENGINE_B64 = ${JSON.stringify(engineB64)};
+// Blob URL pra usar como worker) — viaja dentro do próprio main.js,
+// funcionando em qualquer forma de instalação (oficial, BRAT, manual).
+// Rode \`npm run build\` de novo depois de editar src/pdf/worker-entry.ts.
 export const PDF_WORKER_B64 = ${JSON.stringify(workerB64)};
 `;
   fs.writeFileSync("src/pdf/embedded-assets.ts", generated, "utf-8");

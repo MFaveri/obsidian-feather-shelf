@@ -233,7 +233,8 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digestBytes = new Uint8Array(digest);
   let hex = "";
   for (let i = 0; i < digestBytes.length && i < 8; i++) {
-    hex += digestBytes[i].toString(16).padStart(2, "0"); // 8 bytes bastam pra identificar o arquivo, sem exagerar no tamanho
+    const h = digestBytes[i].toString(16);
+    hex += h.length < 2 ? `0${h}` : h; // 8 bytes bastam pra identificar o arquivo, sem exagerar no tamanho
   }
   return hex;
 }

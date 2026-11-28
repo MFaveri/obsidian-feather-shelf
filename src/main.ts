@@ -1,11 +1,11 @@
-import { App, Notice, Platform, Plugin, PluginSettingTab, Setting, TFile, normalizePath } from "obsidian";
+import { App, Notice, Platform, Plugin, PluginSettingTab, Setting, TFile, normalizePath, type SettingDefinitionItem } from "obsidian";
 import { convertEpub } from "./epub/convert";
 import { convertToEpubViaCalibre, findCalibre } from "./calibre/bridge";
 import { ReadingTracker, isFeatherBook } from "./reading";
 import { BookView, BOOK_VIEW_TYPE, openBookView } from "./reader/BookView";
 import { LibraryView, LIBRARY_VIEW_TYPE } from "./library/LibraryView";
 import { decodeBase64Text, type ConvertedBook } from "./shared";
-import { PDF_ENGINE_B64, PDF_WORKER_B64 } from "./pdf/embedded-assets";
+import { PDF_WORKER_B64 } from "./pdf/embedded-assets";
 
 interface FeathershelfSettings {
   destinationFolder: string; // pasta no vault onde os livros convertidos são criados
@@ -25,21 +25,6 @@ const DEFAULT_SETTINGS: FeathershelfSettings = {
 
 type Converter = (bytes: Uint8Array, sourceName: string) => Promise<ConvertedBook>;
 type ConverterSupplier = () => Promise<Converter>;
-
-// Tipo real do módulo carregado via import() dinâmico em loadPdfEngine() —
-// sem isso, o resultado do import() com um caminho não-literal (construído
-// em runtime via getResourcePath) tipa como `any`, o que o review da
-// diretoria do Obsidian rejeita (toda chamada/acesso em cima dele conta
-// como "unsafe"). `typeof import(...)` pega a forma real do módulo sem
-// precisar reexecutar nada — é só um tipo, resolvido em tempo de compilação.
-type PdfEngineModule = typeof import("./pdf/engine-entry");
-
-// Função nomeada, com tipo de retorno anotado explicitamente — dá um limite
-// tipado claro ao redor do `import()` dinâmico (ver loadPdfEngine()), em vez
-// de deixar o resultado "vazar" como unsafe direto num `await import(...)`.
-function dynamicImport(specifier: string): Promise<unknown> {
-  return import(/* @vite-ignore */ specifier);
-}
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, "-").trim().slice(0, 150) || "Livro sem título";
@@ -178,19 +163,10 @@ export default class FeathershelfPlugin extends Plugin {
   private async loadPdfEngine(): Promise<Converter> {
     if (this.pdfConvertCache) return this.pdfConvertCache;
 
-    const engineUrl: string = URL.createObjectURL(
-      new Blob([decodeBase64Text(PDF_ENGINE_B64)], { type: "text/javascript" })
-    );
     const workerUrl: string = URL.createObjectURL(
       new Blob([decodeBase64Text(PDF_WORKER_B64)], { type: "text/javascript" })
     );
-    // `import()` com um caminho não-literal (construído em runtime, não uma
-    // string fixa) tipa a chamada em si como "unsafe" pro linter da
-    // diretoria, mesmo com o argumento sendo garantidamente `string` — por
-    // isso ela passa por este helper, cujo tipo de retorno explícito
-    // (`Promise<unknown>`) dá um limite tipado claro antes do cast real.
-    const engineModule: unknown = await dynamicImport(engineUrl);
-    const engine = engineModule as PdfEngineModule;
+    const engine = await import("./pdf/engine-entry");
     engine.configureWorker(workerUrl);
 
     this.pdfConvertCache = engine.convertPdf;
@@ -305,6 +281,50 @@ class FeathershelfSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: FeathershelfPlugin) {
     super(app, plugin);
     this.plugin = plugin;
+  }
+
+  getSettingDefinitions(): SettingDefinitionItem<keyof FeathershelfSettings>[] {
+    return [
+      {
+        name: "Pasta de destino",
+        desc: "Onde os livros convertidos são criados dentro do vault. Vazio = raiz do vault.",
+        control: {
+          type: "text",
+          key: "destinationFolder",
+          defaultValue: DEFAULT_SETTINGS.destinationFolder,
+          placeholder: "Livros",
+        },
+      },
+      {
+        name: "Converter ilustrações do EPUB em arte de texto",
+        desc: 'Usa o conversor do plugin irmão Brailliant (embutido, não precisa tê-lo instalado) pra transformar capa/ilustrações em Braille Unicode no próprio arquivo, em vez de simplesmente descartá-las. Desligado por padrão: aumenta o tamanho da nota, e livros com muitas imagens decorativas podem não valer o espaço.',
+        control: {
+          type: "toggle",
+          key: "convertImagesToTextArt",
+          defaultValue: DEFAULT_SETTINGS.convertImagesToTextArt,
+        },
+      },
+      {
+        name: "Largura da arte de texto (colunas)",
+        desc: "Mais colunas = mais detalhe, mas cada ilustração ocupa mais espaço no arquivo final.",
+        control: {
+          type: "number",
+          key: "imageArtColumns",
+          defaultValue: DEFAULT_SETTINGS.imageArtColumns,
+          min: 1,
+        },
+      },
+      {
+        name: "Máximo de ilustrações convertidas por livro",
+        desc: "0 = sem limite. Só importa pra livros com centenas de imagens (gibis, livros infantis muito ilustrados) — acima do limite, a ilustração extra mantém o texto alternativo em vez de virar arte.",
+        control: {
+          type: "number",
+          key: "maxImagesPerBook",
+          defaultValue: DEFAULT_SETTINGS.maxImagesPerBook,
+          min: 0,
+        },
+      },
+    ];
   }
 
   display(): void {
